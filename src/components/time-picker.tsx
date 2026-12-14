@@ -44,10 +44,12 @@ const TimePicker = () => {
     use12Hours,
   } = useCalendarContext();
 
-  const hours = useMemo(
-    () => createNumberList(use12Hours ? 12 : 24, numerals, use12Hours ? 1 : 0),
-    [numerals, use12Hours]
-  );
+  const hours = useMemo(() => {
+    if (!use12Hours) return createNumberList(24, numerals);
+    const list = createNumberList(12, numerals, 1);
+    // 12-hour clocks start at 12: 12, 1, 2, ..., 11
+    return [...list.slice(-1), ...list.slice(0, -1)];
+  }, [numerals, use12Hours]);
 
   const minutes = useMemo(() => createNumberList(60, numerals), [numerals]);
 
@@ -55,19 +57,13 @@ const TimePicker = () => {
 
   const handleChangeHour = useCallback(
     (value: number) => {
-      let hour24 = value;
-
-      if (use12Hours) {
-        if (period === 'PM' && value < 12) {
-          hour24 = value + 12;
-        } else if (period === 'PM' && value === 12) {
-          hour24 = 0;
-        }
-      }
+      // 12 AM = 00:00, 12 PM = 12:00. PM comes from the 24-hour value, not
+      // `period`, which is a translated string in some locales (e.g. 午後).
+      const hour24 = use12Hours ? (value % 12) + (hour >= 12 ? 12 : 0) : value;
       const newDate = dayjs.tz(date, timeZone).hour(hour24).minute(minute);
       onSelectDate(newDate);
     },
-    [date, onSelectDate, timeZone, use12Hours, period, minute]
+    [date, onSelectDate, timeZone, use12Hours, hour, minute]
   );
 
   const handleChangeMinute = useCallback(
